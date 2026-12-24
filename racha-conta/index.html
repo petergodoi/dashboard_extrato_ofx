@@ -32,64 +32,128 @@
   dl { display:grid; grid-template-columns:1fr auto; gap:6px; margin:12px 0 0; }
   dd { margin:0; text-align:right; }
   [hidden] { display:none !important; }
+  main { padding-bottom:96px; }
+  .escolha { display:flex; gap:10px; border:0; padding:0; margin:0; }
+  .escolha legend { font-weight:600; margin-bottom:12px; }
+  .escolha label { flex:1; display:flex; gap:8px; align-items:center; border:1px solid var(--borda); border-radius:10px; padding:12px; cursor:pointer; }
+  .escolha label:has(:checked) { border-color:var(--cor); box-shadow:0 0 0 1px var(--cor); }
+  input[type=radio] { accent-color:var(--cor); }
+  .nomes input, .editor input { font-size:1rem; text-align:left; padding:10px; margin-top:8px; }
+  .pessoas-chips { position:sticky; top:0; z-index:2; display:flex; gap:8px; overflow-x:auto; background:var(--bg); padding:10px 0; }
+  .chip { flex:none; border:1px solid var(--cor); border-radius:999px; padding:10px 14px; background:var(--card); color:var(--cor); font:inherit; cursor:pointer; }
+  .chip[aria-pressed=true] { background:var(--cor); color:#fff; font-weight:600; }
+  .item { display:grid; grid-template-columns:1fr auto; gap:2px 10px; width:100%; text-align:left; padding:12px; margin-top:8px; border:1px solid var(--borda); border-radius:10px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+  .item[aria-pressed=true] { border-color:var(--cor); box-shadow:0 0 0 2px var(--cor); }
+  .item small { grid-column:1 / -1; color:var(--suave); }
+  .editor { display:grid; grid-template-columns:1fr 92px 40px; gap:8px; align-items:end; }
+  .editor button { height:42px; border:1px solid var(--borda); border-radius:10px; background:transparent; color:inherit; cursor:pointer; }
+  #painel { position:fixed; left:0; right:0; bottom:0; z-index:3; max-width:440px; margin:0 auto; background:var(--card); border:1px solid var(--cor); border-radius:16px 16px 0 0; box-shadow:0 -4px 16px #0003; }
+  #alternar { display:flex; justify-content:space-between; width:100%; padding:16px; border:0; background:transparent; color:inherit; font:600 1rem inherit; font-family:inherit; cursor:pointer; }
+  #corpoPainel { max-height:55vh; overflow-y:auto; overscroll-behavior:contain; padding:0 16px 16px; }
+  .pessoa { border-top:1px solid var(--borda); padding:10px 0; }
+  .pessoa div { display:flex; justify-content:space-between; gap:10px; font-weight:600; }
+  .pessoa p { margin:4px 0 0; color:var(--suave); font-size:.85rem; }
 </style>
 </head>
 <body>
 <main>
   <h1>🍽️ Racha a Conta</h1>
 
-  <section aria-labelledby="t1">
-    <h2 id="t1">1. Foto da conta</h2>
-    <input type="file" id="camera" accept="image/*" capture="environment">
-    <label class="botao" for="camera">📷 Tirar foto</label>
-    <input type="file" id="galeria" accept="image/*">
-    <label class="botao secundario" for="galeria" style="margin-top:10px">Escolher da galeria</label>
-    <img id="previa" alt="Foto da conta" hidden>
-    <p class="nota" id="status" role="status">A foto é lida no próprio aparelho e não é enviada a nenhum servidor.</p>
-  </section>
+  <div id="tela1">
+    <section>
+      <h2 id="tPessoas">Número de participantes</h2>
+      <div class="linha">
+        <button type="button" class="botao secundario mais-menos" id="menos" aria-label="Menos uma pessoa">−</button>
+        <input type="number" id="pessoas" min="1" max="30" step="1" value="2" inputmode="numeric" aria-labelledby="tPessoas">
+        <button type="button" class="botao secundario mais-menos" id="mais" aria-label="Mais uma pessoa">+</button>
+      </div>
+    </section>
 
-  <section aria-labelledby="t2">
-    <h2 id="t2">2. Confira o total (R$)</h2>
-    <p class="aviso" id="avisoServico" hidden>⚠️ A conta parece já ter <b>taxa de serviço</b>. Confira antes de adicionar gorjeta, para não pagar duas vezes.</p>
-    <input type="text" id="total" inputmode="decimal" placeholder="0,00" aria-labelledby="t2">
-    <p class="nota">Pode corrigir ou digitar o valor à mão.</p>
-  </section>
+    <section>
+      <fieldset class="escolha">
+        <legend>Como dividir?</legend>
+        <label><input type="radio" name="modo" value="igual" checked> Divisão igual</label>
+        <label><input type="radio" name="modo" value="itens"> Seleciona itens</label>
+      </fieldset>
+    </section>
 
-  <section aria-labelledby="t3">
-    <h2 id="t3">3. Quantas pessoas?</h2>
-    <div class="linha">
-      <button type="button" class="botao secundario mais-menos" id="menos" aria-label="Menos uma pessoa">−</button>
-      <input type="number" id="pessoas" min="1" max="100" step="1" value="2" inputmode="numeric" aria-labelledby="t3">
-      <button type="button" class="botao secundario mais-menos" id="mais" aria-label="Mais uma pessoa">+</button>
-    </div>
-  </section>
+    <section id="blocoNomes" hidden>
+      <h2>Nomes dos participantes</h2>
+      <div class="nomes" id="nomes"></div>
+    </section>
 
-  <section aria-labelledby="t4">
-    <h2 id="t4">4. Quer adicionar gorjeta?</h2>
-    <div class="linha">
-      <button type="button" class="botao" id="sim" aria-pressed="false">Sim</button>
-      <button type="button" class="botao" id="nao" aria-pressed="false">Não</button>
-    </div>
-    <div id="blocoPct" hidden style="margin-top:12px">
-      <label for="pct">Porcentagem da gorjeta (%)</label>
-      <input type="number" id="pct" min="0" max="100" step="1" value="10" inputmode="decimal">
-    </div>
-  </section>
+    <section>
+      <button type="button" class="botao" id="foto" aria-expanded="false">📷 Foto da conta</button>
+      <div id="origem" hidden style="margin-top:10px">
+        <input type="file" id="camera" accept="image/*" capture="environment">
+        <label class="botao secundario" for="camera">Câmera</label>
+        <input type="file" id="galeria" accept="image/*">
+        <label class="botao secundario" for="galeria" style="margin-top:10px">Galeria de fotos</label>
+      </div>
+      <img id="previa" alt="Foto da conta" hidden>
+      <p class="nota" id="status" role="status">A foto é lida no próprio aparelho e não é enviada a nenhum servidor.</p>
+      <button type="button" class="botao secundario" id="irItens" hidden style="margin-top:12px">Ver itens →</button>
+    </section>
 
-  <section aria-live="polite">
-    <h2>Resultado</h2>
-    <p class="nota" id="falta"></p>
-    <div id="resultado" hidden>
-      <div>Cada pessoa paga</div>
-      <div class="grande" id="porPessoa"></div>
-      <p class="nota" id="centavos"></p>
-      <dl>
-        <dt>Conta</dt><dd id="rConta"></dd>
-        <dt>Gorjeta</dt><dd id="rGorjeta"></dd>
-        <dt><b>Total</b></dt><dd><b id="rTotal"></b></dd>
-      </dl>
+    <div id="blocoIgual">
+      <section aria-live="polite">
+        <h2>Divisão por pessoa</h2>
+        <p class="nota" id="falta"></p>
+        <div id="resultado" hidden>
+          <div class="grande" id="porPessoa"></div>
+          <p class="nota" id="centavos"></p>
+          <dl>
+            <dt>Conta</dt><dd id="rConta"></dd>
+            <dt>Gorjeta</dt><dd id="rGorjeta"></dd>
+            <dt><b>Total</b></dt><dd><b id="rTotal"></b></dd>
+          </dl>
+        </div>
+      </section>
+      <section>
+        <h2 id="tTotal">Total da conta (R$)</h2>
+        <input type="text" id="total" inputmode="decimal" placeholder="0,00" aria-labelledby="tTotal">
+        <p class="nota">Confira o valor lido. Pode corrigir ou digitar à mão.</p>
+      </section>
+      <div id="lugarGorjeta1">
+        <section id="blocoGorjeta">
+          <p class="aviso" id="avisoServico" hidden></p>
+          <h2 id="pergunta">Quer adicionar gorjeta?</h2>
+          <div class="linha">
+            <button type="button" class="botao" id="sim" aria-pressed="false">Sim</button>
+            <button type="button" class="botao" id="nao" aria-pressed="false">Não</button>
+          </div>
+          <div id="blocoPct" hidden style="margin-top:12px">
+            <label for="pct">Porcentagem da gorjeta (%)</label>
+            <input type="number" id="pct" min="0" max="100" step="1" value="10" inputmode="decimal">
+          </div>
+        </section>
+      </div>
     </div>
-  </section>
+  </div>
+
+  <div id="tela2" hidden>
+    <button type="button" class="botao secundario" id="voltar">← Voltar</button>
+    <p class="nota">Toque em um participante e depois nos itens dele. Item marcado por mais de uma pessoa é dividido entre elas.</p>
+    <div class="pessoas-chips" id="chips"></div>
+    <section>
+      <h2>Itens da conta</h2>
+      <p class="aviso" id="conferencia" hidden></p>
+      <div id="itens"></div>
+      <button type="button" class="botao secundario" id="editar" style="margin-top:12px">✏️ Corrigir itens</button>
+      <button type="button" class="botao secundario" id="novo">+ Adicionar item</button>
+    </section>
+    <section>
+      <h2>Taxa de serviço da conta</h2>
+      <label><input type="checkbox" id="temServ"> A conta cobra serviço de</label>
+      <input type="number" id="pctServ" min="0" max="30" value="10" inputmode="decimal" aria-label="Porcentagem do serviço (%)">
+      <p class="nota">Em %, rateado conforme o consumo de cada um.</p>
+    </section>
+    <div id="lugarGorjeta2"></div>
+    <div id="painel">
+      <button type="button" id="alternar" aria-expanded="false" aria-controls="corpoPainel"></button>
+      <div id="corpoPainel" hidden></div>
+    </div>
+  </div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous"></script>
@@ -98,7 +162,11 @@ const $ = id => document.getElementById(id);
 const brl = centavos => (centavos / 100).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
 let querGorjeta = null;   // null = ainda não respondeu
 let leitura = 0;          // ignora o resultado de fotos antigas
-
+let itens = [];           // { nome, valor (centavos), donos: Set de participantes }
+let nomes = [];
+let atualPessoa = 0;
+let editando = false;
+let totalLido = null;
 // Aceita "1.234,56", "1234,56" e "1234.56"; devolve centavos (ou null)
 function paraCentavos(texto) {
   let t = String(texto).replace(/R\$|\s/g, '');
@@ -130,6 +198,50 @@ function acharTotal(texto) {
 
 const temServico = texto => /servi[cç]o|gorjeta|\b1[0-3]\s?%/i.test(texto);
 
+// Extrai os itens: linhas que terminam em um valor e não são totais ou pagamentos
+function acharItens(texto) {
+  const dinheiro = /\d{1,3}(?:\.\d{3})+\s?[,.]\s?\d{2}(?!\d)|\d+\s?[,.]\s?\d{2}(?!\d)/g;
+  const ignorar = /total|troco|dinheiro|recebido|cartao|credito|debito|pix\b|pagamento|a pagar|servico|gorjeta|desconto|acrescimo|tribut|imposto|cnpj|\bcpf\b/;
+  const achados = [];
+  for (const linha of texto.split('\n')) {
+    const l = linha.trim();
+    const semAcento = l.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const valores = l.match(dinheiro);
+    if (!valores || ignorar.test(semAcento) || !/(\d[,.]\s?\d{2})\D{0,3}$/.test(l)) continue;
+    const centavos = valores.map(v => Number(v.replace(/\D/g, '')));
+    const valor = centavos[centavos.length - 1];
+    let nome = l.replace(dinheiro, ' ').replace(/R\$/gi, ' ').replace(/^\s*\d{3,}\s+/, '');
+    let qtd = 1;
+    const m = nome.match(/^\s*(\d{1,2})\s*(?:x|un\b|und\b)?\s+/i);
+    if (m) {
+      const n = Number(m[1]);
+      // "03 ..." costuma ser número do item: só é quantidade se o preço unitário confirmar
+      if (!m[1].startsWith('0') || centavos.slice(0, -1).some(u => u * n === valor)) qtd = n;
+      nome = nome.slice(m[0].length);
+    }
+    nome = nome.replace(/(\s+(x|un|und))+\s*$/i, '').replace(/[|*_=]+|\.{2,}|-{2,}/g, ' ')
+               .replace(/\s+x\s+/i, ' ').replace(/\s+/g, ' ').trim();
+    if (!/\p{L}{2}/u.test(nome) || !valor) continue;
+    if (qtd < 2 || qtd > 20) { achados.push({ nome, valor, donos: new Set() }); continue; }
+    // separa as unidades para que cada pessoa marque a sua
+    ratear(valor, Array(qtd).fill(1)).forEach((v, i) =>
+      achados.push({ nome: `${nome} (${i + 1}/${qtd})`, valor: v, donos: new Set() }));
+  }
+  return achados;
+}
+
+// Divide um total em centavos na proporção dos pesos, sem perder nenhum centavo
+function ratear(total, pesos) {
+  const soma = pesos.reduce((a, b) => a + b, 0);
+  if (!soma) return pesos.map(() => 0);
+  const exatos = pesos.map(p => total * p / soma);
+  const partes = exatos.map(x => Math.floor(x + 1e-9));
+  let resto = total - partes.reduce((a, b) => a + b, 0);
+  exatos.map((x, i) => [x - partes[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1])
+    .forEach(([, i]) => { if (resto > 0) { partes[i]++; resto--; } });
+  return partes;
+}
+
 // Reduz a foto e converte para tons de cinza, o que melhora e acelera a leitura
 function prepararImagem(img) {
   const escala = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
@@ -147,6 +259,12 @@ async function lerFoto(arquivo) {
   const status = $('status');
   $('total').value = '';
   $('avisoServico').hidden = true;
+  $('origem').hidden = true;
+  $('foto').setAttribute('aria-expanded', false);
+  totalLido = null;
+  itens = [];
+  $('temServ').checked = false;
+  $('pctServ').value = 10;
   calcular();
   let worker;
   try {
@@ -166,7 +284,17 @@ async function lerFoto(arquivo) {
     const { data } = await worker.recognize(prepararImagem(previa));
     if (atual !== leitura) return;
     const valor = acharTotal(data.text);
-    $('avisoServico').hidden = !temServico(data.text);
+    const servico = temServico(data.text);
+    itens = acharItens(data.text);
+    totalLido = valor;
+    const pctLido = data.text.match(/(?:servi[cç]o|gorjeta)[^\n%]*?(\d{1,2})\s?%|(\d{1,2})\s?%[^\n]*(?:servi[cç]o|gorjeta)/i);
+    $('temServ').checked = servico;
+    if (pctLido) $('pctServ').value = pctLido[1] || pctLido[2];
+    $('avisoServico').hidden = false;
+    $('avisoServico').textContent = servico
+      ? '⚠️ A conta parece já incluir a gorjeta (taxa de serviço). Confira para não pagar duas vezes.'
+      : 'ℹ️ Não encontrei gorjeta ou taxa de serviço na conta. Confira no papel.';
+    $('pergunta').textContent = servico ? 'Quer adicionar uma gorjeta extra?' : 'Quer adicionar gorjeta?';
     if (valor === null) {
       status.textContent = 'Não achei o total. Digite o valor abaixo ou tire outra foto.';
     } else {
@@ -175,6 +303,7 @@ async function lerFoto(arquivo) {
       status.textContent = `Total lido: ${brl(valor)}. Confira se está certo.`;
     }
     calcular();
+    if (modo() === 'itens') location.hash = 'itens';
   } catch (erro) {
     console.error(erro);
     if (atual === leitura) status.textContent = 'Não consegui ler a foto. Digite o total abaixo.';
@@ -189,9 +318,10 @@ function calcular() {
   const pct = Number($('pct').value);
   let falta = '';
   if (!conta) falta = 'Informe o total da conta.';
-  else if (!Number.isInteger(n) || n < 1 || n > 100) falta = 'Informe de 1 a 100 pessoas.';
+  else if (!Number.isInteger(n) || n < 1 || n > 30) falta = 'Informe de 1 a 30 pessoas.';
   else if (querGorjeta === null) falta = 'Responda se quer adicionar gorjeta.';
   else if (querGorjeta && ($('pct').value === '' || pct < 0 || pct > 100)) falta = 'Informe uma gorjeta de 0 a 100%.';
+  desenharItens();
   $('falta').textContent = falta;
   $('resultado').hidden = !!falta;
   if (falta) return;
@@ -216,9 +346,137 @@ function responderGorjeta(sim) {
   calcular();
 }
 
+const modo = () => document.querySelector('[name=modo]:checked').value;
+const nomeDe = i => nomes[i]?.trim() || `Participante ${i + 1}`;
+
+function el(tag, props = {}, ...filhos) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...filhos);
+  return e;
+}
+
+// Ajusta a lista de participantes, preservando os nomes já digitados
+function ajustarPessoas() {
+  const n = Number($('pessoas').value);
+  if (!Number.isInteger(n) || n < 1 || n > 30) return;
+  nomes = Array.from({ length: n }, (_, i) => nomes[i] ?? `Participante ${i + 1}`);
+  itens.forEach(item => item.donos.forEach(d => { if (d >= n) item.donos.delete(d); }));
+  atualPessoa = Math.min(atualPessoa, n - 1);
+  $('nomes').replaceChildren(...nomes.map((nome, i) => {
+    const campo = el('input', { type: 'text', value: nome, placeholder: `Participante ${i + 1}`, maxLength: 30 });
+    campo.setAttribute('aria-label', `Nome do participante ${i + 1}`);
+    campo.addEventListener('focus', () => campo.select());
+    campo.addEventListener('input', () => { nomes[i] = campo.value; desenharItens(); });
+    return campo;
+  }));
+}
+
 function mudarPessoas(delta) {
-  $('pessoas').value = Math.min(100, Math.max(1, (parseInt($('pessoas').value, 10) || 1) + delta));
+  $('pessoas').value = Math.min(30, Math.max(1, (parseInt($('pessoas').value, 10) || 1) + delta));
+  ajustarPessoas();
   calcular();
+}
+
+function desenharItens() {
+  $('chips').replaceChildren(...nomes.map((_, i) => {
+    const chip = el('button', { type: 'button', className: 'chip', textContent: nomeDe(i) });
+    chip.setAttribute('aria-pressed', i === atualPessoa);
+    chip.addEventListener('click', () => { atualPessoa = i; desenharItens(); });
+    return chip;
+  }));
+  // durante a correção, não recria os campos (o teclado do celular fecharia)
+  if (!editando) $('itens').replaceChildren(...itens.map(item => {
+    const donos = [...item.donos].sort((a, b) => a - b).map(nomeDe);
+    const botao = el('button', { type: 'button', className: 'item' },
+      el('span', { textContent: item.nome }), el('b', { textContent: brl(item.valor) }),
+      el('small', { textContent: donos.length ? donos.join(', ') : 'ninguém marcou' }));
+    botao.setAttribute('aria-pressed', item.donos.has(atualPessoa));
+    botao.addEventListener('click', () => {
+      if (!item.donos.delete(atualPessoa)) item.donos.add(atualPessoa);
+      desenharItens();
+    });
+    return botao;
+  }));
+  if (!itens.length && !editando)
+    $('itens').replaceChildren(el('p', { className: 'nota', textContent: 'Nenhum item lido. Use "Adicionar item".' }));
+  desenharTotais();
+}
+
+function desenharEditor() {
+  $('itens').replaceChildren(...itens.map(item => {
+    const nome = el('input', { type: 'text', value: item.nome, placeholder: 'Item' });
+    const valor = el('input', { type: 'text', inputMode: 'decimal', placeholder: '0,00',
+      value: item.valor ? (item.valor / 100).toFixed(2).replace('.', ',') : '' });
+    const apagar = el('button', { type: 'button', textContent: '✕' });
+    nome.setAttribute('aria-label', 'Nome do item');
+    valor.setAttribute('aria-label', 'Valor do item');
+    apagar.setAttribute('aria-label', `Apagar ${item.nome}`);
+    nome.addEventListener('input', () => { item.nome = nome.value; });
+    valor.addEventListener('input', () => { item.valor = paraCentavos(valor.value) || 0; desenharTotais(); });
+    apagar.addEventListener('click', () => { itens.splice(itens.indexOf(item), 1); desenharEditor(); desenharTotais(); });
+    return el('div', { className: 'editor' }, nome, valor, apagar);
+  }));
+}
+
+function alternarEdicao(ligar) {
+  editando = ligar;
+  $('editar').textContent = ligar ? '✓ Concluir correção' : '✏️ Corrigir itens';
+  if (ligar) desenharEditor(); else desenharItens();
+}
+
+function desenharTotais() {
+  const soma = lista => lista.reduce((a, i) => a + i.valor, 0);
+  const consumoExato = nomes.map((_, p) =>
+    itens.reduce((a, i) => a + (i.donos.has(p) ? i.valor / i.donos.size : 0), 0));
+  const marcados = soma(itens.filter(i => i.donos.size));
+  const pctServ = $('temServ').checked ? Math.max(0, Number($('pctServ').value) || 0) : 0;
+  const pctGorj = querGorjeta ? Math.min(100, Math.max(0, Number($('pct').value) || 0)) : 0;
+  const consumo = ratear(marcados, consumoExato);
+  const servico = ratear(Math.round(marcados * pctServ / 100), consumoExato);
+  const comServico = consumo.map((c, p) => c + servico[p]);
+  const gorjeta = ratear(Math.round((marcados + soma0(servico)) * pctGorj / 100), comServico);
+  const finais = comServico.map((c, p) => c + gorjeta[p]);
+
+  const semDono = itens.filter(i => !i.donos.size);
+  const avisos = [];
+  if (semDono.length) avisos.push(`Falta marcar ${semDono.length} ${semDono.length === 1 ? 'item' : 'itens'} (${brl(soma(semDono))}).`);
+  const esperado = soma(itens) + Math.round(soma(itens) * pctServ / 100);
+  if (totalLido && itens.length && Math.abs(esperado - totalLido) > 2)
+    avisos.push(`Itens${pctServ ? ' + serviço' : ''} somam ${brl(esperado)}, mas o total lido é ${brl(totalLido)}. Confira os itens.`);
+  $('conferencia').textContent = avisos.join(' ');
+  $('conferencia').hidden = !avisos.length;
+
+  const aberto = !$('corpoPainel').hidden;
+  $('alternar').replaceChildren(
+    el('span', { textContent: `${aberto ? '▼' : '▲'} Total por participante` }),
+    el('span', { textContent: brl(soma0(finais)) }));
+  const linhas = nomes.map((_, p) => {
+    const lista = itens.filter(i => i.donos.has(p))
+      .map(i => i.donos.size > 1 ? `${i.nome} (÷${i.donos.size})` : i.nome);
+    const extras = [servico[p] ? `serviço ${brl(servico[p])}` : '', gorjeta[p] ? `gorjeta ${brl(gorjeta[p])}` : ''].filter(Boolean);
+    return el('div', { className: 'pessoa' },
+      el('div', {}, el('span', { textContent: nomeDe(p) }), el('span', { textContent: brl(finais[p]) })),
+      el('p', { textContent: [lista.join(', ') || 'sem itens', ...extras].join(' · ') }));
+  });
+  if (querGorjeta === null) linhas.unshift(el('p', { className: 'aviso', textContent: 'Responda sobre a gorjeta: os valores ainda estão sem ela.' }));
+  $('corpoPainel').replaceChildren(...linhas);
+}
+const soma0 = v => v.reduce((a, b) => a + b, 0);
+
+function mostrarTela() {
+  const emItens = location.hash === '#itens' && modo() === 'itens';
+  $('tela1').hidden = emItens;
+  $('tela2').hidden = !emItens;
+  $(emItens ? 'lugarGorjeta2' : 'lugarGorjeta1').append($('blocoGorjeta'));
+  if (!emItens && editando) alternarEdicao(false);
+  window.scrollTo(0, 0);
+}
+
+function mudarModo() {
+  const porItens = modo() === 'itens';
+  $('blocoNomes').hidden = !porItens;
+  $('irItens').hidden = !porItens;
+  $('blocoIgual').hidden = porItens;
 }
 
 for (const id of ['camera', 'galeria'])
@@ -226,11 +484,38 @@ for (const id of ['camera', 'galeria'])
     if (e.target.files[0]) lerFoto(e.target.files[0]);
     e.target.value = '';
   });
-for (const id of ['total', 'pessoas', 'pct']) $(id).addEventListener('input', calcular);
+for (const id of ['total', 'pct']) $(id).addEventListener('input', calcular);
+$('pessoas').addEventListener('input', () => { ajustarPessoas(); calcular(); });
 $('sim').addEventListener('click', () => responderGorjeta(true));
 $('nao').addEventListener('click', () => responderGorjeta(false));
 $('menos').addEventListener('click', () => mudarPessoas(-1));
 $('mais').addEventListener('click', () => mudarPessoas(1));
+document.querySelectorAll('[name=modo]').forEach(r => r.addEventListener('change', mudarModo));
+$('foto').addEventListener('click', () => {
+  $('origem').hidden = !$('origem').hidden;
+  $('foto').setAttribute('aria-expanded', !$('origem').hidden);
+});
+$('irItens').addEventListener('click', () => { location.hash = 'itens'; });
+$('voltar').addEventListener('click', () => { location.hash = ''; });
+window.addEventListener('hashchange', mostrarTela);
+$('editar').addEventListener('click', () => {
+  if (editando) itens = itens.filter(i => i.valor > 0);
+  alternarEdicao(!editando);
+});
+$('novo').addEventListener('click', () => {
+  itens.push({ nome: '', valor: 0, donos: new Set() });
+  alternarEdicao(true);
+  $('itens').lastElementChild.querySelector('input').focus();
+});
+$('alternar').addEventListener('click', () => {
+  $('corpoPainel').hidden = !$('corpoPainel').hidden;
+  $('alternar').setAttribute('aria-expanded', !$('corpoPainel').hidden);
+  desenharTotais();
+});
+for (const id of ['temServ', 'pctServ']) $(id).addEventListener('input', desenharTotais);
+ajustarPessoas();
+mudarModo();
+mostrarTela();
 calcular();
 </script>
 </body>
