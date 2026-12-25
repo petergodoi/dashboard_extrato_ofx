@@ -551,11 +551,15 @@ function desenharTotais() {
   // mensagem pronta para o WhatsApp: quem escolhe o contato ou grupo é a pessoa
   const mensagem = ['*KDB Racha Conta*'];
   nomes.forEach((_, p) => {
-    const lista = itens.filter(i => i.donos.has(p))
-      .map(i => i.donos.size > 1 ? `${i.nome} (÷${i.donos.size})` : i.nome);
-    const gorj = servico[p] + extra[p];
-    mensagem.push('', `*${nomeDe(p)}: ${brl(finais[p])}*`, lista.join(', ') || 'sem itens');
-    if (gorj) mensagem.push(`inclui gorjeta de ${brl(gorj)}`);
+    const dele = itens.filter(i => i.donos.has(p));
+    // parte da pessoa em cada item; a soma da lista fecha com o total dela
+    const partes = ratear(consumo[p], dele.map(i => i.valor / i.donos.size));
+    mensagem.push('', `*${nomeDe(p)}*`);
+    dele.forEach((i, k) => mensagem.push(`• ${i.nome}${i.donos.size > 1 ? ` (÷${i.donos.size})` : ''}: ${brl(partes[k])}`));
+    if (!dele.length) mensagem.push('• sem itens');
+    if (servico[p]) mensagem.push(`• Gorjeta da conta: ${brl(servico[p])}`);
+    if (extra[p]) mensagem.push(`• Gorjeta extra: ${brl(extra[p])}`);
+    mensagem.push(`*A pagar: ${brl(finais[p])}*`);
   });
   mensagem.push('', `*Total: ${brl(soma0(finais))}*`);
   if (avisos.length) mensagem.push('', `⚠️ ${avisos.join(' ')}`);
