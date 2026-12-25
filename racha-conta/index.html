@@ -57,6 +57,8 @@
   .chip[aria-pressed=true] { background:var(--cor); color:#fff; font-weight:600; }
   .item { display:grid; grid-template-columns:1fr auto; gap:2px 10px; width:100%; text-align:left; padding:12px; margin-top:8px; border:1px solid var(--borda); border-radius:10px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
   .item[aria-pressed=true] { border-color:var(--cor); box-shadow:0 0 0 2px var(--cor); }
+  .item.marcado, .item.marcado b { color:var(--suave); font-weight:400; }
+  a.botao { text-decoration:none; margin-top:12px; }
   .item small { grid-column:1 / -1; color:var(--suave); }
   .editor { display:grid; grid-template-columns:1fr 92px 40px; gap:8px; align-items:end; }
   .editor button { height:42px; border:1px solid var(--borda); border-radius:10px; background:transparent; color:inherit; cursor:pointer; }
@@ -459,7 +461,7 @@ function desenharItens() {
   // durante a correção, não recria os campos (o teclado do celular fecharia)
   if (!editando) $('itens').replaceChildren(...itens.map(item => {
     const donos = [...item.donos].sort((a, b) => a - b).map(nomeDe);
-    const botao = el('button', { type: 'button', className: 'item' },
+    const botao = el('button', { type: 'button', className: donos.length ? 'item marcado' : 'item' },
       el('span', { textContent: item.nome }), el('b', { textContent: brl(item.valor) }),
       el('small', { textContent: (donos.length ? donos.join(', ') : 'ninguém marcou') + (item.semGorjeta ? ' · fora da gorjeta' : '') }));
     botao.setAttribute('aria-pressed', item.donos.has(atualPessoa));
@@ -546,6 +548,21 @@ function desenharTotais() {
       el('p', { textContent: [lista.join(', ') || 'sem itens', ...extras].join(' · ') }));
   });
   if (querGorjeta === null) linhas.unshift(el('p', { className: 'aviso', textContent: 'Responda sobre a gorjeta: os valores ainda estão sem ela.' }));
+  // mensagem pronta para o WhatsApp: quem escolhe o contato ou grupo é a pessoa
+  const mensagem = ['*KDB Racha Conta*'];
+  nomes.forEach((_, p) => {
+    const lista = itens.filter(i => i.donos.has(p))
+      .map(i => i.donos.size > 1 ? `${i.nome} (÷${i.donos.size})` : i.nome);
+    const gorj = servico[p] + extra[p];
+    mensagem.push('', `*${nomeDe(p)}: ${brl(finais[p])}*`, lista.join(', ') || 'sem itens');
+    if (gorj) mensagem.push(`inclui gorjeta de ${brl(gorj)}`);
+  });
+  mensagem.push('', `*Total: ${brl(soma0(finais))}*`);
+  if (avisos.length) mensagem.push('', `⚠️ ${avisos.join(' ')}`);
+  if (querGorjeta === null) mensagem.push('', '⚠️ Falta decidir sobre a gorjeta.');
+  const texto = mensagem.join('\n').replace(/\p{Cs}/gu, '');   // evita emoji cortado no nome
+  linhas.push(el('a', { className: 'botao', target: '_blank', rel: 'noopener',
+    href: `https://wa.me/?text=${encodeURIComponent(texto)}`, textContent: 'Enviar por WhatsApp' }));
   $('corpoPainel').replaceChildren(...linhas);
 }
 const soma0 = v => v.reduce((a, b) => a + b, 0);
