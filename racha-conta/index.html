@@ -101,6 +101,12 @@
     </section>
 
     <section>
+      <h2 id="tTotal">Total da conta</h2>
+      <div class="campo-moeda"><span>R$</span><input type="text" class="moeda" id="total" inputmode="decimal" placeholder="0,00" aria-labelledby="tTotal"></div>
+      <p class="nota">Digite o valor, ou tire a foto para preencher. Confira sempre.</p>
+    </section>
+
+    <section>
       <h2 id="tPessoas">Número de participantes</h2>
       <div class="linha">
         <button type="button" class="botao secundario mais-menos" id="menos" aria-label="Menos uma pessoa">−</button>
@@ -152,11 +158,6 @@
           </div>
         </section>
       </div>
-      <section>
-        <h2 id="tTotal">Total da conta</h2>
-        <div class="campo-moeda"><span>R$</span><input type="text" class="moeda" id="total" inputmode="decimal" placeholder="0,00" aria-labelledby="tTotal"></div>
-        <p class="nota">Confira o valor lido. Pode corrigir ou digitar à mão.</p>
-      </section>
     </div>
 
     <button type="button" class="botao" id="irItens" hidden style="margin-bottom:14px">Ver itens →</button>
@@ -169,6 +170,7 @@
     <div class="pessoas-chips" id="chips"></div>
     <section>
       <h2>Itens da conta</h2>
+      <p class="nota" id="dicaManual" hidden>Sem foto: preencha o nome e o valor de cada item e toque em "Concluir correção" para marcar quem consumiu.</p>
       <div class="aviso" id="conferencia" hidden></div>
       <div id="itens"></div>
       <button type="button" class="botao secundario" id="editar" style="margin-top:12px">✏️ Corrigir itens</button>
@@ -342,12 +344,10 @@ const somarAoCampo = (id, delta) => Math.max(0, (paraCentavos($(id).value) || 0)
 const numeroDa = conta => contas.indexOf(conta) + 1;
 
 function adicionarFoto(arquivo) {
-  const conta = { arquivo, url: URL.createObjectURL(arquivo), total: null, gorjeta: 0, servico: null };
-  if (!contas.length) {   // primeira foto: começa uma conta nova
-    $('total').value = '';
+  const conta = { arquivo, url: URL.createObjectURL(arquivo), total: null, gorjeta: 0, servico: null, primeira: !contas.length };
+  if (conta.primeira) {
     digitado = false;
-    itens = [];
-    gorjetaConta = 0;
+    itens = itens.filter(i => i.valor > 0);   // mantém os itens lançados à mão
   }
   contas.push(conta);
   $('origem').hidden = true;
@@ -386,14 +386,16 @@ async function lerFoto(conta) {
     if (valor && gorjeta && Math.abs(valor - somaItens) <= 2) valor += gorjeta;
     Object.assign(conta, { total: valor, gorjeta, servico });
     itens.push(...novos);
-    gorjetaConta += gorjeta;
+    // a gorjeta lida na primeira foto substitui a que foi digitada antes
+    gorjetaConta = conta.primeira && gorjeta ? gorjeta : gorjetaConta + gorjeta;
     if (servico) {
       temGorjetaConta = true;
       gorjetaConfirmada = false;
       responderGorjeta(false);
       autoNao = true;
     }
-    if (valor && !(digitado && contas.length === 1)) $('total').value = emReais(somarAoCampo('total', valor));
+    // a primeira foto substitui o valor digitado; as seguintes somam
+    if (valor && !(conta.primeira && digitado)) $('total').value = emReais(conta.primeira ? valor : somarAoCampo('total', valor));
     status.textContent = valor === null
       ? `Não achei o total da ${rotulo()}. ${contas.length > 1 ? 'Some o valor dela no campo do total.' : 'Digite o valor abaixo ou tire outra foto.'}`
       : contas.length > 1 ? `${contas.length} contas. Total somado: ${brl(paraCentavos($('total').value) || 0)}. Confira.`
@@ -589,7 +591,7 @@ function desenharItens() {
     return botao;
   }));
   if (!itens.length && !editando)
-    $('itens').replaceChildren(el('p', { className: 'nota', textContent: 'Nenhum item lido. Use "Adicionar item".' }));
+    $('itens').replaceChildren(el('p', { className: 'nota', textContent: 'Nenhum item. Use "Adicionar item".' }));
   desenharTotais();
 }
 
@@ -677,6 +679,7 @@ function desenharEditor() {
 
 function alternarEdicao(ligar) {
   editando = ligar;
+  $('dicaManual').hidden = !ligar || contas.length > 0;
   $('editar').textContent = ligar ? '✓ Concluir correção' : '✏️ Corrigir itens';
   if (ligar) desenharEditor(); else desenharItens();
 }
@@ -772,7 +775,15 @@ function mostrarTela() {
   $('tela1').hidden = emItens;
   $('tela2').hidden = !emItens;
   $(emItens ? 'lugarGorjeta2' : 'lugarGorjeta1').append($('blocoGorjeta'));
-  if (!emItens && editando) alternarEdicao(false);
+  if (!emItens && editando) {
+    itens = itens.filter(i => i.valor > 0);
+    alternarEdicao(false);
+  }
+  // sem foto, a tela de itens já abre com uma linha para preencher
+  if (emItens && !contas.length && !itens.length) {
+    itens.push({ nome: '', valor: 0, donos: new Set(), semGorjeta: false });
+    alternarEdicao(true);
+  }
   window.scrollTo(0, 0);
   if (emItens) abrirConfirmacao();
   else if ($('confirmaGorjeta').open) $('confirmaGorjeta').close();
