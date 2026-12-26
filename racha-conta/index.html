@@ -40,6 +40,7 @@
   .foto .miniatura { display:block; width:100%; padding:0; border:1px solid var(--borda); border-radius:10px; background:transparent; color:var(--suave); font:inherit; font-size:.8rem; cursor:zoom-in; overflow:hidden; }
   .foto img { width:100%; height:130px; object-fit:cover; object-position:top; margin:0; border-radius:0; }
   .foto .tirar { position:absolute; top:4px; right:4px; width:34px; height:34px; border:0; border-radius:50%; background:#000b; color:#fff; font-size:1rem; cursor:pointer; }
+  textarea { width:100%; margin:6px 0 0; padding:10px; font:inherit; border-radius:10px; border:1px solid var(--borda); background:transparent; color:inherit; resize:vertical; }
   dialog { width:min(440px,94vw); max-height:92vh; padding:16px; border:1px solid var(--borda); border-radius:14px; background:var(--card); color:var(--texto); }
   dialog::backdrop { background:#000b; }
   #zoom { width:100vw; max-width:100vw; height:100dvh; max-height:100dvh; border:0; border-radius:0; padding:0; background:#000; }
@@ -178,10 +179,10 @@
     </section>
     <section>
       <h2>Gorjeta da conta</h2>
+      <p class="aviso" id="avisoItens" hidden></p>
       <p id="resumoGorjeta"></p>
       <button type="button" class="botao secundario" id="alterarGorjeta">Alterar</button>
     </section>
-    <div id="lugarGorjeta2"></div>
     <div id="painel">
       <button type="button" id="alternar" aria-expanded="false" aria-controls="corpoPainel"></button>
       <div id="corpoPainel" hidden></div>
@@ -216,8 +217,10 @@
   <button type="button" class="botao" id="confirmar" style="margin-top:12px">Confirmar</button>
 </dialog>
 
-<dialog id="enviarFotos" aria-labelledby="tEnviar">
-  <h2 id="tEnviar">Enviar também as fotos das contas?</h2>
+<dialog id="enviarFotos" aria-label="Enviar por WhatsApp">
+  <label for="nomePix">Digite nome e pix</label>
+  <textarea id="nomePix" rows="2" maxlength="160" placeholder="Ex.: Maria 11 99999-8888"></textarea>
+  <h2 id="tEnviar" style="margin-top:14px">Enviar também as fotos das contas?</h2>
   <p class="nota" id="dicaEnvio" style="margin:0 0 12px"></p>
   <button type="button" class="botao" id="comFotos">Sim, com as fotos</button>
   <a class="botao secundario" id="soTexto" target="_blank" rel="noopener">Não, só o texto</a>
@@ -462,6 +465,8 @@ function atualizarAviso() {
     : com.length === lidas.length
       ? '⚠️ A conta parece já incluir a gorjeta (taxa de serviço). Confira para não pagar duas vezes.'
       : `⚠️ Encontrei gorjeta só na(s) conta(s) ${nomesDas(com)}. Na(s) conta(s) ${nomesDas(lidas.filter(c => !c.servico))} não encontrei.`;
+  $('avisoItens').hidden = !com.length;
+  $('avisoItens').textContent = com.length ? $('avisoServico').textContent : '';
   $('pergunta').textContent = com.length ? 'Quer adicionar uma gorjeta extra?' : 'Quer adicionar gorjeta?';
 }
 
@@ -498,23 +503,44 @@ const linkZap = texto => `https://wa.me/?text=${encodeURIComponent(texto)}`;
 const arquivosDasContas = () => contas.map((c, i) =>
   new File([c.arquivo], `conta-${i + 1}.${c.arquivo.type.split('/')[1] || 'jpg'}`, { type: c.arquivo.type || 'image/jpeg' }));
 
+// Coloca a chave PIX sozinha numa linha, sem pontuação, para o WhatsApp reconhecê-la
+function blocoPix(texto) {
+  const t = texto.replace(/\p{Cs}/gu, '').trim();
+  if (!t) return [];
+  const achado = t.match(/[^\s@:]+@[^\s@]+\.[^\s@,;]+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|\+?\(?\d[\d.\-\/() ]{8,}\d/i);
+  if (!achado) return [t];
+  const chave = /[@a-f]/i.test(achado[0]) ? achado[0] : achado[0].replace(/(?!^\+)\D/g, '');
+  const nome = t.replace(achado[0], ' ').replace(/\b(chave\s+)?pix\b/gi, ' ').replace(/\s+/g, ' ')
+    .replace(/^[\s:;,\-–|]+|[\s:;,\-–|]+$/g, '');
+  return [...(nome ? [nome] : []), 'PIX:', chave];
+}
+
+// A mensagem com o nome e o PIX logo abaixo do título
+function mensagemFinal() {
+  const [titulo, ...resto] = textoEnvio.split('\n');
+  const pix = blocoPix($('nomePix').value);
+  return [titulo, ...(pix.length ? [...pix, ''] : []), ...resto].join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
 function enviarZap(texto) {
   textoEnvio = texto;
-  if (!contas.length) { window.open(linkZap(textoEnvio), '_blank', 'noopener'); return; }
-  const podeAnexar = !!navigator.canShare?.({ files: arquivosDasContas() });
+  const temFotos = contas.length > 0;
+  const podeAnexar = temFotos && !!navigator.canShare?.({ files: arquivosDasContas() });
+  $('tEnviar').hidden = !temFotos;
+  $('dicaEnvio').hidden = !temFotos;
   $('comFotos').hidden = !podeAnexar;
   $('dicaEnvio').textContent = podeAnexar
     ? 'Com as fotos, escolha o WhatsApp na tela de compartilhar. O texto também é copiado: se não aparecer, cole na conversa.'
     : 'Este navegador não permite anexar as fotos automaticamente. Envie o texto e anexe as fotos na conversa.';
-  $('soTexto').textContent = podeAnexar ? 'Não, só o texto' : 'Enviar o texto';
-  $('soTexto').href = linkZap(textoEnvio);
+  $('soTexto').textContent = podeAnexar ? 'Não, só o texto' : temFotos ? 'Enviar o texto' : 'Enviar';
+  $('soTexto').href = linkZap(mensagemFinal());
   $('enviarFotos').showModal();
 }
 
 async function enviarComFotos() {
-  navigator.clipboard?.writeText(textoEnvio).catch(() => {});
+  navigator.clipboard?.writeText(mensagemFinal()).catch(() => {});
   try {
-    await navigator.share({ files: arquivosDasContas(), text: textoEnvio });
+    await navigator.share({ files: arquivosDasContas(), text: mensagemFinal() });
     $('enviarFotos').close();
   } catch (erro) {
     if (erro.name !== 'AbortError') $('dicaEnvio').textContent = 'Não consegui compartilhar as fotos. Envie só o texto e anexe as fotos na conversa.';
@@ -692,7 +718,6 @@ function desenharTotais() {
   const consumoExato = nomes.map((_, p) =>
     itens.reduce((a, i) => a + (i.donos.has(p) ? i.valor / i.donos.size : 0), 0));
   const marcados = soma(itens.filter(i => i.donos.size));
-  const pctGorj = querGorjeta ? Math.min(100, Math.max(0, Number($('pct').value) || 0)) : 0;
   const igual = document.querySelector('[name=rateio]:checked').value === 'igual';
   const elegivel = i => i.semGorjeta ? 0 : i.valor;
   // em %, o valor acompanha os itens lançados (sem couvert e ingresso)
@@ -704,8 +729,7 @@ function desenharTotais() {
   // proporcional: a parte dos itens sem dono fica de fora até alguém marcá-los
   const servico = igual ? ratear(gorjetaConta, nomes.map(() => 1))
     : ratear(gorjetaConta, [...baseExata, semDonoBase]).slice(0, nomes.length);
-  const extra = ratear(Math.round(soma0(baseExata) * pctGorj / 100), baseExata);
-  const finais = consumo.map((c, p) => c + servico[p] + extra[p]);
+  const finais = consumo.map((c, p) => c + servico[p]);
   const comoDivide = `dividida ${igual ? 'em partes iguais' : 'proporcionalmente'}`;
   $('resumoGorjeta').textContent = gorjetaPct !== null
     ? `${gorjetaPct.toLocaleString('pt-BR')}% (${brl(gorjetaConta)}), ${comoDivide}.`
@@ -747,7 +771,7 @@ function desenharTotais() {
   const linhas = nomes.map((_, p) => {
     const lista = itens.filter(i => i.donos.has(p))
       .map(i => i.donos.size > 1 ? `${i.nome} (÷${i.donos.size})` : i.nome);
-    const extras = [servico[p] ? `gorjeta da conta ${brl(servico[p])}` : '', extra[p] ? `gorjeta extra ${brl(extra[p])}` : ''].filter(Boolean);
+    const extras = servico[p] ? [`gorjeta da conta ${brl(servico[p])}`] : [];
     return el('div', { className: 'pessoa' },
       el('div', {}, el('span', { textContent: nomeDe(p) }), el('span', { textContent: brl(finais[p]) })),
       el('p', { textContent: [lista.join(', ') || 'sem itens', ...extras].join(' · ') }));
@@ -762,7 +786,6 @@ function desenharTotais() {
     dele.forEach((i, k) => mensagem.push(`• ${i.nome}${i.donos.size > 1 ? ` (÷${i.donos.size})` : ''}: ${brl(partes[k])}`));
     if (!dele.length) mensagem.push('• sem itens');
     if (servico[p]) mensagem.push(`• Gorjeta da conta: ${brl(servico[p])}`);
-    if (extra[p]) mensagem.push(`• Gorjeta extra: ${brl(extra[p])}`);
     mensagem.push(`*A pagar: ${brl(finais[p])}*`);
   });
   mensagem.push('', `*Total: ${brl(soma0(finais))}*`);
@@ -780,7 +803,6 @@ function mostrarTela() {
   const emItens = location.hash === '#itens' && modo() === 'itens';
   $('tela1').hidden = emItens;
   $('tela2').hidden = !emItens;
-  $(emItens ? 'lugarGorjeta2' : 'lugarGorjeta1').append($('blocoGorjeta'));
   if (!emItens && editando) {
     itens = itens.filter(i => i.valor > 0);
     alternarEdicao(false);
@@ -817,7 +839,7 @@ function abrirConfirmacao(forcar) {
   confirmou = false;
   $('dicaGorjeta').textContent = gorjetaConta ? 'Valor lido na foto. Confira com o papel.'
     : temGorjetaConta ? 'Não consegui ler o valor. Digite o que está na conta.'
-    : 'Se a conta cobra gorjeta, digite o valor.';
+    : 'Para incluir gorjeta, informe o valor ou o percentual.';
   if (contas.length > 1 && gorjetaConta)
     $('dicaGorjeta').textContent = 'Soma das contas: ' + contas.map((c, i) => `conta ${i + 1}: ${c.gorjeta ? brl(c.gorjeta) : c.servico ? 'não li o valor' : 'sem gorjeta'}`).join('; ') + '.'
       + (semValor.length ? ' Acrescente o valor que faltou.' : '');
@@ -870,6 +892,7 @@ $('verFotoGorjeta').addEventListener('click', () => abrirZoom());
 $('fecharZoom').addEventListener('click', () => $('zoom').close());
 $('zapIgual').addEventListener('click', () => enviarZap(textoIgual));
 $('comFotos').addEventListener('click', enviarComFotos);
+$('nomePix').addEventListener('input', () => { $('soTexto').href = linkZap(mensagemFinal()); });
 $('soTexto').addEventListener('click', () => $('enviarFotos').close());
 $('cancelarEnvio').addEventListener('click', () => $('enviarFotos').close());
 $('alterarGorjeta').addEventListener('click', () => abrirConfirmacao(true));
