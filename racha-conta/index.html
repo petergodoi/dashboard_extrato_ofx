@@ -217,7 +217,7 @@
   <button type="button" class="botao" id="confirmar" style="margin-top:12px">Confirmar</button>
 </dialog>
 
-<dialog id="enviarFotos" aria-label="Enviar por WhatsApp">
+<dialog id="enviarFotos" aria-label="Enviar por WhatsApp" tabindex="-1" autofocus>
   <label for="nomePix">Digite nome e pix</label>
   <textarea id="nomePix" rows="2" maxlength="160" placeholder="Ex.: Maria 11 99999-8888"></textarea>
   <h2 id="tEnviar" style="margin-top:14px">Enviar também as fotos das contas?</h2>
@@ -528,22 +528,26 @@ function enviarZap(texto) {
   const podeAnexar = temFotos && !!navigator.canShare?.({ files: arquivosDasContas() });
   $('tEnviar').hidden = !temFotos;
   $('dicaEnvio').hidden = !temFotos;
-  $('comFotos').hidden = !podeAnexar;
+  $('comFotos').hidden = !temFotos;
   $('dicaEnvio').textContent = podeAnexar
     ? 'Com as fotos, escolha o WhatsApp na tela de compartilhar. O texto também é copiado: se não aparecer, cole na conversa.'
-    : 'Este navegador não permite anexar as fotos automaticamente. Envie o texto e anexe as fotos na conversa.';
-  $('soTexto').textContent = podeAnexar ? 'Não, só o texto' : temFotos ? 'Enviar o texto' : 'Enviar';
+    : 'Aqui o navegador não deixa anexar as fotos (é preciso abrir o app num endereço https, no Chrome ou Safari). Envie o texto e anexe as fotos na conversa.';
+  $('soTexto').textContent = temFotos ? 'Não, só o texto' : 'Enviar';
   $('soTexto').href = linkZap(mensagemFinal());
   $('enviarFotos').showModal();
 }
 
 async function enviarComFotos() {
+  if (!navigator.canShare?.({ files: arquivosDasContas() })) {
+    $('dicaEnvio').textContent = 'Não foi possível anexar as fotos neste navegador. Toque em "Não, só o texto" e anexe as fotos na conversa do WhatsApp.';
+    return;
+  }
   navigator.clipboard?.writeText(mensagemFinal()).catch(() => {});
   try {
     await navigator.share({ files: arquivosDasContas(), text: mensagemFinal() });
     $('enviarFotos').close();
   } catch (erro) {
-    if (erro.name !== 'AbortError') $('dicaEnvio').textContent = 'Não consegui compartilhar as fotos. Envie só o texto e anexe as fotos na conversa.';
+    if (erro.name !== 'AbortError') $('dicaEnvio').textContent = `Não consegui compartilhar as fotos (${erro.name}). Envie só o texto e anexe as fotos na conversa.`;
   }
 }
 
@@ -892,7 +896,12 @@ $('verFotoGorjeta').addEventListener('click', () => abrirZoom());
 $('fecharZoom').addEventListener('click', () => $('zoom').close());
 $('zapIgual').addEventListener('click', () => enviarZap(textoIgual));
 $('comFotos').addEventListener('click', enviarComFotos);
-$('nomePix').addEventListener('input', () => { $('soTexto').href = linkZap(mensagemFinal()); });
+// o armazenamento pode estar bloqueado (aba anônima, por exemplo): o app segue sem gravar
+try { $('nomePix').value = localStorage.getItem('kdb-nome-pix') || ''; } catch {}
+$('nomePix').addEventListener('input', () => {
+  try { localStorage.setItem('kdb-nome-pix', $('nomePix').value); } catch {}
+  $('soTexto').href = linkZap(mensagemFinal());
+});
 $('soTexto').addEventListener('click', () => $('enviarFotos').close());
 $('cancelarEnvio').addEventListener('click', () => $('enviarFotos').close());
 $('alterarGorjeta').addEventListener('click', () => abrirConfirmacao(true));
