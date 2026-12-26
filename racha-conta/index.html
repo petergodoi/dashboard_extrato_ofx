@@ -535,6 +535,7 @@ function enviarZap(texto) {
   $('soTexto').textContent = temFotos ? 'Não, só o texto' : 'Enviar';
   $('soTexto').href = linkZap(mensagemFinal());
   $('enviarFotos').showModal();
+  $('enviarFotos').focus();   // sem abrir o teclado por cima dos botões
 }
 
 async function enviarComFotos() {
