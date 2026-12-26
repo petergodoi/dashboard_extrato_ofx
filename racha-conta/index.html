@@ -65,6 +65,10 @@
   .item[aria-pressed=true] { border-color:var(--cor); box-shadow:0 0 0 2px var(--cor); }
   .item.marcado, .item.marcado b { color:var(--suave); font-weight:400; }
   a.botao { text-decoration:none; margin-top:12px; }
+  .item { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
+  .item.arrastando { background:var(--aviso); box-shadow:0 8px 20px #0006; transform:scale(1.03); cursor:grabbing; }
+  .link { display:block; margin-top:8px; padding:6px 0; border:0; background:transparent; color:var(--cor); font:inherit; font-weight:600; text-decoration:underline; cursor:pointer; }
+  footer { text-align:center; color:var(--suave); font-size:.7rem; padding:8px 0; }
   .item small { grid-column:1 / -1; color:var(--suave); }
   .campo-moeda { display:flex; align-items:center; gap:6px; }
   .campo-moeda input { min-width:0; }
@@ -94,7 +98,6 @@
       </div>
       <div id="fotos"></div>
       <p class="nota" id="status" role="status">A foto é lida no próprio aparelho e não é enviada a nenhum servidor.</p>
-      <button type="button" class="botao secundario" id="irItens" hidden style="margin-top:12px">Ver itens →</button>
     </section>
 
     <section>
@@ -155,16 +158,18 @@
         <p class="nota">Confira o valor lido. Pode corrigir ou digitar à mão.</p>
       </section>
     </div>
+
+    <button type="button" class="botao" id="irItens" hidden style="margin-bottom:14px">Ver itens →</button>
   </div>
 
   <div id="tela2" hidden>
     <button type="button" class="botao secundario" id="voltar">← Voltar</button>
-    <p class="nota">Toque em um participante e depois nos itens dele. Item marcado por mais de uma pessoa é dividido entre elas.</p>
+    <p class="nota">Toque em um participante e depois nos itens dele. Item marcado por mais de uma pessoa é dividido entre elas. Para mudar a ordem, segure um item e arraste.</p>
     <button type="button" class="botao secundario" id="verFoto" hidden style="margin:8px 0">🔍 Ver foto da conta</button>
     <div class="pessoas-chips" id="chips"></div>
     <section>
       <h2>Itens da conta</h2>
-      <p class="aviso" id="conferencia" hidden></p>
+      <div class="aviso" id="conferencia" hidden></div>
       <div id="itens"></div>
       <button type="button" class="botao secundario" id="editar" style="margin-top:12px">✏️ Corrigir itens</button>
       <button type="button" class="botao secundario" id="novo">+ Adicionar item</button>
@@ -180,6 +185,8 @@
       <div id="corpoPainel" hidden></div>
     </div>
   </div>
+
+  <footer>Feito por Peter Godoi 12/26 V1</footer>
 </main>
 
 <dialog id="zoom" aria-label="Foto ampliada">
@@ -573,7 +580,9 @@ function desenharItens() {
       el('span', { textContent: item.nome }), el('b', { textContent: brl(item.valor) }),
       el('small', { textContent: (donos.length ? donos.join(', ') : 'ninguém marcou') + (item.semGorjeta ? ' · fora da gorjeta' : '') + (contas.length > 1 && item.conta ? ` · conta ${numeroDa(item.conta)}` : '') }));
     botao.setAttribute('aria-pressed', item.donos.has(atualPessoa));
+    botao.item = item;
     botao.addEventListener('click', () => {
+      if (ignorarClique) { ignorarClique = false; return; }
       if (!item.donos.delete(atualPessoa)) item.donos.add(atualPessoa);
       desenharItens();
     });
@@ -583,6 +592,67 @@ function desenharItens() {
     $('itens').replaceChildren(el('p', { className: 'nota', textContent: 'Nenhum item lido. Use "Adicionar item".' }));
   desenharTotais();
 }
+
+function incluirDiferenca(valor) {
+  // com várias contas, liga o item à conta em que está faltando, se for uma só
+  const faltando = contas.filter(c => c.total &&
+    c.total - c.gorjeta - itens.reduce((a, i) => a + (i.conta === c ? i.valor : 0), 0) > 2);
+  itens.push({ nome: 'Dif', valor, donos: new Set(), semGorjeta: false,
+    conta: faltando.length === 1 ? faltando[0] : undefined });
+  if (editando) desenharEditor();
+  desenharItens();
+}
+
+// 2. Segurar um item e arrastar para mudar a ordem
+let arraste = null;       // { botao, x, y, ativo, espera }
+let ignorarClique = false;
+
+function iniciarArraste(e) {
+  const botao = e.target.closest('.item');
+  if (!botao || editando || arraste || e.button > 0) return;
+  ignorarClique = false;
+  arraste = { botao, x: e.clientX, y: e.clientY, ativo: false };
+  arraste.espera = setTimeout(() => {
+    arraste.ativo = true;
+    botao.classList.add('arrastando');
+    navigator.vibrate?.(30);
+  }, 400);
+}
+
+function moverArraste(e) {
+  if (!arraste) return;
+  const { botao, ativo } = arraste;
+  if (!ativo) {   // mexeu antes do tempo: é rolagem ou toque comum
+    if (Math.hypot(e.clientX - arraste.x, e.clientY - arraste.y) > 10) encerrarArraste();
+    return;
+  }
+  // move os vizinhos, e não o item arrastado, para não perder o toque
+  const meio = n => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; };
+  while (botao.previousElementSibling && e.clientY < meio(botao.previousElementSibling))
+    botao.after(botao.previousElementSibling);
+  while (botao.nextElementSibling && e.clientY > meio(botao.nextElementSibling))
+    botao.before(botao.nextElementSibling);
+  if (e.clientY < 90) window.scrollBy(0, -12);
+  else if (e.clientY > innerHeight - 110) window.scrollBy(0, 12);
+}
+
+function encerrarArraste() {
+  if (!arraste) return;
+  const { botao, ativo, espera } = arraste;
+  clearTimeout(espera);
+  arraste = null;
+  if (!ativo) return;
+  ignorarClique = true;   // soltar o item não pode marcá-lo
+  if (botao.isConnected) itens = [...$('itens').children].map(b => b.item);
+  desenharItens();
+}
+
+$('itens').addEventListener('pointerdown', iniciarArraste);
+window.addEventListener('pointermove', moverArraste);
+window.addEventListener('pointerup', encerrarArraste);
+window.addEventListener('pointercancel', encerrarArraste);
+$('itens').addEventListener('touchmove', e => { if (arraste?.ativo) e.preventDefault(); }, { passive: false });
+$('itens').addEventListener('contextmenu', e => { if (e.target.closest('.item')) e.preventDefault(); });
 
 function desenharEditor() {
   $('itens').replaceChildren(...itens.map(item => {
@@ -651,6 +721,13 @@ function desenharTotais() {
   if (temGorjetaConta && !gorjetaConta) avisos.push('Informe o valor da gorjeta em "Alterar".');
   $('conferencia').textContent = avisos.join(' ');
   $('conferencia').hidden = !avisos.length;
+  const diferenca = totalConta - esperado;
+  if (itens.length && totalConta && diferenca > 2) {
+    const link = el('button', { type: 'button', className: 'link',
+      textContent: `Incluir um item para a diferença (${brl(diferenca)})` });
+    link.addEventListener('click', () => incluirDiferenca(diferenca));
+    $('conferencia').append(link);
+  }
 
   const aberto = !$('corpoPainel').hidden;
   $('alternar').replaceChildren(
