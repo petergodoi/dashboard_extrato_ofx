@@ -150,7 +150,7 @@
           <h2 id="pergunta">Quer adicionar gorjeta?</h2>
           <div class="linha">
             <button type="button" class="botao" id="sim" aria-pressed="false">Sim</button>
-            <button type="button" class="botao" id="nao" aria-pressed="false">Não</button>
+            <button type="button" class="botao" id="nao" aria-pressed="true">Não</button>
           </div>
           <div id="blocoPct" hidden style="margin-top:12px">
             <label for="pct">Porcentagem da gorjeta (%)</label>
@@ -200,8 +200,13 @@
   <h2 id="tConfirma">Confirme a gorjeta da conta</h2>
   <p class="nota" id="dicaGorjeta"></p>
   <button type="button" class="botao secundario" id="verFotoGorjeta" style="margin-bottom:12px">🔍 Ver foto</button>
-  <label for="valorGorjeta">Valor da gorjeta</label>
-  <div class="campo-moeda"><span>R$</span><input type="text" class="moeda" id="valorGorjeta" inputmode="decimal" placeholder="0,00"></div>
+  <fieldset class="escolha" style="margin-bottom:12px">
+    <legend>Informar a gorjeta em</legend>
+    <label><input type="radio" name="tipoGorjeta" value="valor" checked> Valor (R$)</label>
+    <label><input type="radio" name="tipoGorjeta" value="pct"> Percentual (%)</label>
+  </fieldset>
+  <label for="valorGorjeta" id="rotuloGorjeta">Valor da gorjeta</label>
+  <div class="campo-moeda"><span id="antesGorjeta">R$</span><input type="text" class="moeda" id="valorGorjeta" inputmode="decimal" placeholder="0,00"><span id="depoisGorjeta" hidden>%</span></div>
   <fieldset class="escolha" style="margin:14px 0">
     <legend>Como dividir a gorjeta?</legend>
     <label><input type="radio" name="rateio" value="proporcional" checked> Proporcional</label>
@@ -223,7 +228,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const brl = centavos => (centavos / 100).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
-let querGorjeta = null;   // null = ainda não respondeu
+let querGorjeta = false;  // "Não" é o padrão
 let contas = [];          // uma por foto: { arquivo, url, total, gorjeta, servico }
 let fila = Promise.resolve();   // lê uma foto de cada vez
 let digitado = false;     // total digitado enquanto a primeira foto era lida
@@ -236,7 +241,7 @@ let editando = false;
 let gorjetaConta = 0;      // gorjeta lida na conta, em centavos
 let temGorjetaConta = false;
 let gorjetaConfirmada = false;
-let autoNao = false;       // o "Não" foi marcado pelo app
+let gorjetaPct = null;     // gorjeta da conta informada em % (null = em valor)
 // Aceita "1.234,56", "1234,56" e "1234.56"; devolve centavos (ou null)
 function paraCentavos(texto) {
   let t = String(texto).replace(/R\$|\s/g, '');
@@ -392,7 +397,7 @@ async function lerFoto(conta) {
       temGorjetaConta = true;
       gorjetaConfirmada = false;
       responderGorjeta(false);
-      autoNao = true;
+      gorjetaPct = null;
     }
     // a primeira foto substitui o valor digitado; as seguintes somam
     if (valor && !(conta.primeira && digitado)) $('total').value = emReais(conta.primeira ? valor : somarAoCampo('total', valor));
@@ -422,8 +427,7 @@ function removerConta(conta) {
   gorjetaConta = Math.max(0, gorjetaConta - conta.gorjeta);
   if (conta.total) $('total').value = emReais(somarAoCampo('total', -conta.total));
   temGorjetaConta = contas.some(c => c.servico);
-  if (!contas.length) { $('total').value = ''; gorjetaConta = 0; }
-  if (!temGorjetaConta && autoNao) responderGorjeta(null);
+  if (!contas.length) { $('total').value = ''; gorjetaConta = 0; gorjetaPct = null; }
   $('status').textContent = contas.length ? 'Conta removida. Confira o total.' : 'Conta removida.';
   desenharFotos();
   atualizarAviso();
@@ -468,7 +472,6 @@ function calcular() {
   let falta = '';
   if (!conta) falta = 'Informe o total da conta.';
   else if (!Number.isInteger(n) || n < 1 || n > 30) falta = 'Informe de 1 a 30 pessoas.';
-  else if (querGorjeta === null) falta = 'Responda se quer adicionar gorjeta.';
   else if (querGorjeta && ($('pct').value === '' || pct < 0 || pct > 100)) falta = 'Informe uma gorjeta de 0 a 100%.';
   desenharItens();
   $('falta').textContent = falta;
@@ -522,7 +525,6 @@ function responderGorjeta(sim) {
   querGorjeta = sim;
   $('sim').setAttribute('aria-pressed', sim === true);
   $('nao').setAttribute('aria-pressed', sim === false);
-  autoNao = false;
   $('blocoPct').hidden = !sim;
   calcular();
 }
@@ -599,7 +601,8 @@ function incluirDiferenca(valor) {
   // com várias contas, liga o item à conta em que está faltando, se for uma só
   const faltando = contas.filter(c => c.total &&
     c.total - c.gorjeta - itens.reduce((a, i) => a + (i.conta === c ? i.valor : 0), 0) > 2);
-  itens.push({ nome: 'Dif', valor, donos: new Set(), semGorjeta: false,
+  // com gorjeta em %, o item fica fora dela para a diferença fechar exata
+  itens.push({ nome: 'Dif', valor, donos: new Set(), semGorjeta: gorjetaPct !== null,
     conta: faltando.length === 1 ? faltando[0] : undefined });
   if (editando) desenharEditor();
   desenharItens();
@@ -692,6 +695,8 @@ function desenharTotais() {
   const pctGorj = querGorjeta ? Math.min(100, Math.max(0, Number($('pct').value) || 0)) : 0;
   const igual = document.querySelector('[name=rateio]:checked').value === 'igual';
   const elegivel = i => i.semGorjeta ? 0 : i.valor;
+  // em %, o valor acompanha os itens lançados (sem couvert e ingresso)
+  if (gorjetaPct !== null) gorjetaConta = Math.round(soma0(itens.map(elegivel)) * gorjetaPct / 100);
   const baseExata = nomes.map((_, p) =>
     itens.reduce((a, i) => a + (i.donos.has(p) ? elegivel(i) / i.donos.size : 0), 0));
   const semDonoBase = soma0(itens.filter(i => !i.donos.size).map(elegivel));
@@ -701,8 +706,11 @@ function desenharTotais() {
     : ratear(gorjetaConta, [...baseExata, semDonoBase]).slice(0, nomes.length);
   const extra = ratear(Math.round(soma0(baseExata) * pctGorj / 100), baseExata);
   const finais = consumo.map((c, p) => c + servico[p] + extra[p]);
-  $('resumoGorjeta').textContent = gorjetaConta
-    ? `${brl(gorjetaConta)}, dividida ${igual ? 'em partes iguais' : 'proporcionalmente'}.`
+  const comoDivide = `dividida ${igual ? 'em partes iguais' : 'proporcionalmente'}`;
+  $('resumoGorjeta').textContent = gorjetaPct !== null
+    ? `${gorjetaPct.toLocaleString('pt-BR')}% (${brl(gorjetaConta)}), ${comoDivide}.`
+    : gorjetaConta
+    ? `${brl(gorjetaConta)}, ${comoDivide}.`
     : temGorjetaConta ? 'A conta indica gorjeta, mas falta informar o valor.' : 'Nenhuma gorjeta identificada na conta.';
 
   const semDono = itens.filter(i => !i.donos.size);
@@ -721,7 +729,7 @@ function desenharTotais() {
     }
     avisos.push(texto + ' Confira.');
   }
-  if (temGorjetaConta && !gorjetaConta) avisos.push('Informe o valor da gorjeta em "Alterar".');
+  if (temGorjetaConta && !gorjetaConta && gorjetaPct === null) avisos.push('Informe o valor da gorjeta em "Alterar".');
   $('conferencia').textContent = avisos.join(' ');
   $('conferencia').hidden = !avisos.length;
   const diferenca = totalConta - esperado;
@@ -744,7 +752,6 @@ function desenharTotais() {
       el('div', {}, el('span', { textContent: nomeDe(p) }), el('span', { textContent: brl(finais[p]) })),
       el('p', { textContent: [lista.join(', ') || 'sem itens', ...extras].join(' · ') }));
   });
-  if (querGorjeta === null) linhas.unshift(el('p', { className: 'aviso', textContent: 'Responda sobre a gorjeta: os valores ainda estão sem ela.' }));
   // mensagem pronta para o WhatsApp: quem escolhe o contato ou grupo é a pessoa
   const mensagem = ['*KDB Racha Conta*'];
   nomes.forEach((_, p) => {
@@ -760,7 +767,6 @@ function desenharTotais() {
   });
   mensagem.push('', `*Total: ${brl(soma0(finais))}*`);
   if (avisos.length) mensagem.push('', `⚠️ ${avisos.join(' ')}`);
-  if (querGorjeta === null) mensagem.push('', '⚠️ Falta decidir sobre a gorjeta.');
   const texto = mensagem.join('\n').replace(/\p{Cs}/gu, '');   // evita emoji cortado no nome
   const zap = el('button', { type: 'button', className: 'botao', textContent: 'Enviar por WhatsApp' });
   zap.style.marginTop = '12px';
@@ -789,10 +795,26 @@ function mostrarTela() {
   else if ($('confirmaGorjeta').open) $('confirmaGorjeta').close();
 }
 
+let rateioAntes = 'proporcional';
+let confirmou = false;
+
+function mostrarTipoGorjeta() {
+  const emPct = document.querySelector('[name=tipoGorjeta]:checked').value === 'pct';
+  $('rotuloGorjeta').textContent = emPct ? 'Percentual da gorjeta' : 'Valor da gorjeta';
+  $('antesGorjeta').hidden = emPct;
+  $('depoisGorjeta').hidden = !emPct;
+  $('valorGorjeta').placeholder = emPct ? '10' : '0,00';
+}
+
 function abrirConfirmacao(forcar) {
   if ($('confirmaGorjeta').open || (!forcar && (!temGorjetaConta || gorjetaConfirmada))) return;
   const semValor = contas.filter(c => c.servico && !c.gorjeta).map(numeroDa);
-  $('valorGorjeta').value = emReais(gorjetaConta);
+  const emPct = gorjetaPct !== null;
+  document.querySelector(`[name=tipoGorjeta][value=${emPct ? 'pct' : 'valor'}]`).checked = true;
+  mostrarTipoGorjeta();
+  $('valorGorjeta').value = emReais(emPct ? Math.round(gorjetaPct * 100) : gorjetaConta);
+  rateioAntes = document.querySelector('[name=rateio]:checked').value;
+  confirmou = false;
   $('dicaGorjeta').textContent = gorjetaConta ? 'Valor lido na foto. Confira com o papel.'
     : temGorjetaConta ? 'Não consegui ler o valor. Digite o que está na conta.'
     : 'Se a conta cobra gorjeta, digite o valor.';
@@ -851,15 +873,40 @@ $('comFotos').addEventListener('click', enviarComFotos);
 $('soTexto').addEventListener('click', () => $('enviarFotos').close());
 $('cancelarEnvio').addEventListener('click', () => $('enviarFotos').close());
 $('alterarGorjeta').addEventListener('click', () => abrirConfirmacao(true));
+document.querySelectorAll('[name=tipoGorjeta]').forEach(r => r.addEventListener('change', () => {
+  mostrarTipoGorjeta();
+  $('valorGorjeta').value = '';
+}));
 $('confirmar').addEventListener('click', () => {
   const texto = $('valorGorjeta').value.trim();
-  const valor = texto ? paraCentavos(texto) : 0;
-  if (valor === null) { $('dicaGorjeta').textContent = 'Valor inválido. Use o formato 12,50.'; return; }
-  gorjetaConta = valor;
-  if (valor) { temGorjetaConta = true; responderGorjeta(false); } else temGorjetaConta = false;
+  const valor = texto ? paraCentavos(texto) : 0;   // em %, "10" vira 1000 centésimos
+  const emPct = document.querySelector('[name=tipoGorjeta]:checked').value === 'pct';
+  if (valor === null || (emPct && valor > 10000)) {
+    $('dicaGorjeta').textContent = emPct ? 'Percentual inválido. Use de 0 a 100.' : 'Valor inválido. Use o formato 12,50.';
+    return;
+  }
+  gorjetaPct = emPct && valor ? valor / 100 : null;
+  gorjetaConta = emPct ? 0 : valor;   // em %, é calculado a partir dos itens
+  temGorjetaConta = !!valor;
+  if (valor) responderGorjeta(false);
+  confirmou = true;
   $('confirmaGorjeta').close();
 });
-$('confirmaGorjeta').addEventListener('close', () => { gorjetaConfirmada = true; desenharTotais(); });
+$('confirmaGorjeta').addEventListener('close', () => {
+  // saiu sem confirmar: nada muda
+  if (!confirmou) document.querySelector(`[name=rateio][value=${rateioAntes}]`).checked = true;
+  gorjetaConfirmada = true;
+  desenharTotais();
+});
+// toque fora da janela fecha (precisa começar e terminar fora dela)
+const foraDaJanela = e => {
+  const r = $('confirmaGorjeta').getBoundingClientRect();
+  return e.target === $('confirmaGorjeta') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+};
+let comecouFora = false;
+$('confirmaGorjeta').addEventListener('pointerdown', e => { comecouFora = foraDaJanela(e); });
+$('confirmaGorjeta').addEventListener('click', e => { if (comecouFora && foraDaJanela(e)) $('confirmaGorjeta').close(); });
+
 // Campos em R$: só dígitos e separadores, no máximo 2 casas decimais
 document.addEventListener('input', e => {
   if (!e.target.matches?.('.moeda')) return;
